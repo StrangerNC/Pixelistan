@@ -18,7 +18,7 @@
     error = '';
     try {
       await authService.login(email, password);
-      goto('/');
+      await goto('/');
     } catch (e: unknown) {
       error = e instanceof Error ? e.message : 'Login failed';
     } finally {
@@ -37,18 +37,18 @@
     </div>
 
     {#if error}
-      <div class="bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 text-sm text-red-400">{error}</div>
+      <div role="alert" class="bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 text-sm text-red-400">{error}</div>
     {/if}
 
     <form on:submit|preventDefault={handleSubmit} class="space-y-4">
       <div>
         <label for="email" class="block text-sm text-slate-400 mb-1">Email</label>
-        <input id="email" bind:value={email} type="email" required
+        <input id="email" bind:value={email} type="email" required autocomplete="email"
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo transition-colors" />
       </div>
       <div>
         <label for="password" class="block text-sm text-slate-400 mb-1">Password</label>
-        <input id="password" bind:value={password} type="password" required
+        <input id="password" bind:value={password} type="password" required autocomplete="current-password"
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo transition-colors" />
       </div>
       <button type="submit" disabled={loading}

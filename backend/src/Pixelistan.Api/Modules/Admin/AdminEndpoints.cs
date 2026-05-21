@@ -18,14 +18,16 @@ public static class AdminEndpoints
 
         adminGroup.MapGet("/pixels", async (string? status, int page, int pageSize, IPixelBlockRepository blocks, CancellationToken ct) =>
         {
-            var blockStatus = status switch
+            var blockStatus = status?.ToLowerInvariant() switch
             {
-                "pending" => PixelBlockStatus.PendingModeration,
+                null or "pending" => PixelBlockStatus.PendingModeration,
                 "active" => PixelBlockStatus.Active,
                 "rejected" => PixelBlockStatus.Rejected,
-                _ => PixelBlockStatus.PendingModeration
+                _ => (PixelBlockStatus?)null
             };
-            var result = await blocks.GetByStatusAsync(blockStatus, page > 0 ? page : 1, pageSize > 0 ? pageSize : 20, ct);
+            if (blockStatus is null) return Results.BadRequest(new { error = "Invalid status. Valid values: pending, active, rejected" });
+            var clampedPageSize = Math.Min(pageSize > 0 ? pageSize : 20, 100);
+            var result = await blocks.GetByStatusAsync(blockStatus.Value, page > 0 ? page : 1, clampedPageSize, ct);
             return Results.Ok(result.Select(b => new PixelBlockDto(b.Id, b.X, b.Y, b.Width, b.Height,
                 b.Title, b.Url, b.ImageUrl, b.Status, b.Owner?.Username ?? "", b.PurchasePrice, b.Views, b.Clicks, b.CreatedAt)));
         });
@@ -59,6 +61,7 @@ public static class AdminEndpoints
             if (user is null) return Results.NotFound();
             if (user.Role == UserRole.Admin)
                 return Results.BadRequest(new { error = "Cannot ban another admin" });
+            if (user.IsBanned) return Results.Conflict(new { error = "User is already banned" });
 
             user.IsBanned = true;
             await db.SaveChangesAsync(ct);
