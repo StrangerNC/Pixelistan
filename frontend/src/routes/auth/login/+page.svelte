@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { authService } from '$lib/services/auth.service';
   import { goto } from '$app/navigation';
   import { isAuthenticated } from '$lib/stores/auth.store';
@@ -8,7 +9,9 @@
   let error = '';
   let loading = false;
 
-  if ($isAuthenticated) goto('/');
+  onMount(() => {
+    if ($isAuthenticated) void goto('/');
+  });
 
   async function handleSubmit() {
     loading = true;
@@ -16,8 +19,8 @@
     try {
       await authService.login(email, password);
       goto('/');
-    } catch (e: any) {
-      error = e.message ?? 'Login failed';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Login failed';
     } finally {
       loading = false;
     }
@@ -39,13 +42,13 @@
 
     <form on:submit|preventDefault={handleSubmit} class="space-y-4">
       <div>
-        <label class="block text-sm text-slate-400 mb-1">Email</label>
-        <input bind:value={email} type="email" required
+        <label for="email" class="block text-sm text-slate-400 mb-1">Email</label>
+        <input id="email" bind:value={email} type="email" required
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo transition-colors" />
       </div>
       <div>
-        <label class="block text-sm text-slate-400 mb-1">Password</label>
-        <input bind:value={password} type="password" required
+        <label for="password" class="block text-sm text-slate-400 mb-1">Password</label>
+        <input id="password" bind:value={password} type="password" required
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo transition-colors" />
       </div>
       <button type="submit" disabled={loading}

@@ -40,7 +40,7 @@ public class PixelBlockRepository(AppDbContext db) : IPixelBlockRepository
     }
 
     public async Task<IReadOnlyList<PixelBlock>> GetByOwnerAsync(Guid ownerId, CancellationToken ct = default) =>
-        await db.PixelBlocks.Where(b => b.OwnerId == ownerId).AsNoTracking().ToListAsync(ct);
+        await db.PixelBlocks.Include(b => b.Owner).Where(b => b.OwnerId == ownerId).AsNoTracking().ToListAsync(ct);
 
     public async Task<IReadOnlyList<PixelBlock>> GetByStatusAsync(PixelBlockStatus status, int page, int pageSize, CancellationToken ct = default) =>
         await db.PixelBlocks.Include(b => b.Owner)

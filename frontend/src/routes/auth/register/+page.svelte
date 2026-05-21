@@ -14,8 +14,8 @@
     try {
       await authService.register(email, username, password);
       goto('/');
-    } catch (e: any) {
-      error = e.message ?? 'Registration failed';
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Registration failed';
     } finally {
       loading = false;
     }
@@ -37,19 +37,19 @@
 
     <form on:submit|preventDefault={handleSubmit} class="space-y-4">
       <div>
-        <label class="block text-sm text-slate-400 mb-1">Email</label>
-        <input bind:value={email} type="email" required
+        <label for="email" class="block text-sm text-slate-400 mb-1">Email</label>
+        <input id="email" bind:value={email} type="email" required
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo transition-colors" />
       </div>
       <div>
-        <label class="block text-sm text-slate-400 mb-1">Username</label>
-        <input bind:value={username} type="text" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9_]+"
+        <label for="username" class="block text-sm text-slate-400 mb-1">Username</label>
+        <input id="username" bind:value={username} type="text" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9_]+"
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo transition-colors" />
         <p class="text-xs text-slate-500 mt-1">Letters, numbers, underscores only</p>
       </div>
       <div>
-        <label class="block text-sm text-slate-400 mb-1">Password</label>
-        <input bind:value={password} type="password" required minlength="8"
+        <label for="password" class="block text-sm text-slate-400 mb-1">Password</label>
+        <input id="password" bind:value={password} type="password" required minlength="8"
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo transition-colors" />
       </div>
       <button type="submit" disabled={loading}

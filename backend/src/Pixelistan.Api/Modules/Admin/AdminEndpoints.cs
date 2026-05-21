@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using Pixelistan.Application.DTOs;
 using Pixelistan.Application.Interfaces;
 using Pixelistan.Domain.Enums;
@@ -34,17 +34,32 @@ public static class AdminEndpoints
         {
             var block = await db.PixelBlocks.FindAsync([id], ct);
             if (block is null) return Results.NotFound();
-            block.Status = req.Action == "approve" ? PixelBlockStatus.Active : PixelBlockStatus.Rejected;
+
+            if (string.Equals(req.Action, "approve", StringComparison.OrdinalIgnoreCase))
+                block.Status = PixelBlockStatus.Active;
+            else if (string.Equals(req.Action, "reject", StringComparison.OrdinalIgnoreCase))
+                block.Status = PixelBlockStatus.Rejected;
+            else
+                return Results.BadRequest(new { error = "Action must be 'approve' or 'reject'" });
+
             block.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
             await cache.RemoveByPatternAsync("canvas:viewport:*", ct);
             return Results.Ok(new { block.Id, block.Status });
         });
 
-        adminGroup.MapPost("/users/{id:guid}/ban", async (Guid id, AppDbContext db, CancellationToken ct) =>
+        adminGroup.MapPost("/users/{id:guid}/ban", async (Guid id, ClaimsPrincipal caller, AppDbContext db, CancellationToken ct) =>
         {
+            if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+                return Results.Unauthorized();
+            if (id == callerId)
+                return Results.BadRequest(new { error = "Cannot ban yourself" });
+
             var user = await db.Users.FindAsync([id], ct);
             if (user is null) return Results.NotFound();
+            if (user.Role == UserRole.Admin)
+                return Results.BadRequest(new { error = "Cannot ban another admin" });
+
             user.IsBanned = true;
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { user.Id, user.IsBanned });
