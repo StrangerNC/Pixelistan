@@ -4,8 +4,7 @@
   import { goto } from '$app/navigation';
 
   async function handleLogout() {
-    await authService.logout();
-    goto('/');
+    try { await authService.logout(); } finally { goto('/'); }
   }
 </script>
 
@@ -22,7 +21,7 @@
         <a href="/admin" class="text-sm text-red-400 hover:text-red-300 transition-colors">Admin</a>
       {/if}
       <button
-        on:click={handleLogout}
+        onclick={() => { void handleLogout(); }}
         class="text-sm text-slate-400 hover:text-white transition-colors"
       >Logout</button>
     {:else}

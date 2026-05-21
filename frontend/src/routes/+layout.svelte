@@ -6,7 +6,7 @@
 
   onMount(() => {
     startSignalR();
-    return () => stopSignalR();
+    return () => { void stopSignalR(); };
   });
 </script>
 
