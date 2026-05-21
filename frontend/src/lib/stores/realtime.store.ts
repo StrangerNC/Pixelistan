@@ -7,19 +7,28 @@ interface RealtimeState {
   stats: Stats | null;
 }
 
-export const realtimeStore = writable<RealtimeState>({
-  connected: false,
-  recentPurchases: [],
-  stats: null,
-});
+function createRealtimeStore() {
+  const { subscribe, update } = writable<RealtimeState>({
+    connected: false,
+    recentPurchases: [],
+    stats: null,
+  });
 
-export function addRecentPurchase(block: PixelBlock) {
-  realtimeStore.update((s) => ({
-    ...s,
-    recentPurchases: [block, ...s.recentPurchases.slice(0, 9)],
-  }));
+  return {
+    subscribe,
+    setConnected(connected: boolean) {
+      update((s) => ({ ...s, connected }));
+    },
+    addPurchase(block: PixelBlock) {
+      update((s) => ({
+        ...s,
+        recentPurchases: [block, ...s.recentPurchases.slice(0, 9)],
+      }));
+    },
+    updateStats(stats: Stats) {
+      update((s) => ({ ...s, stats }));
+    },
+  };
 }
 
-export function updateStats(stats: Stats) {
-  realtimeStore.update((s) => ({ ...s, stats }));
-}
+export const realtimeStore = createRealtimeStore();

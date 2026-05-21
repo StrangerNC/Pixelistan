@@ -22,7 +22,7 @@ public class RedisCacheService(IConnectionMultiplexer redis) : ICacheService
     }
 
     public Task RemoveAsync(string key, CancellationToken ct = default) =>
-        _db.KeyDeleteAsync(key).ContinueWith(_ => { }, ct);
+        _db.KeyDeleteAsync(key);
 
     public async Task RemoveByPatternAsync(string pattern, CancellationToken ct = default)
     {

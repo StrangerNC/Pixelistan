@@ -9,10 +9,15 @@ interface AuthState {
   refreshToken: string | null;
 }
 
+function safeParse<T>(raw: string | null): T | null {
+  if (!raw) return null;
+  try { return JSON.parse(raw) as T; } catch { return null; }
+}
+
 function createAuthStore() {
   const stored: AuthState = browser
     ? {
-        user: JSON.parse(localStorage.getItem('auth_user') ?? 'null'),
+        user: safeParse<User>(localStorage.getItem('auth_user')),
         accessToken: localStorage.getItem('auth_token'),
         refreshToken: localStorage.getItem('auth_refresh'),
       }

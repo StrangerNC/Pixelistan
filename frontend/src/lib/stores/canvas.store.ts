@@ -10,6 +10,13 @@ interface CanvasState {
   isLoading: boolean;
 }
 
+function toCanvasBlock(b: PixelBlock): CanvasBlock {
+  return {
+    id: b.id, x: b.x, y: b.y, width: b.width, height: b.height,
+    imageUrl: b.imageUrl, title: b.title, ownerUsername: b.ownerUsername, url: b.url,
+  };
+}
+
 function createCanvasStore() {
   const { subscribe, update } = writable<CanvasState>({
     blocks: new Map(),
@@ -23,24 +30,16 @@ function createCanvasStore() {
     subscribe,
     addBlock(block: PixelBlock) {
       update((state) => {
-        state.blocks.set(block.id, {
-          id: block.id,
-          x: block.x, y: block.y, width: block.width, height: block.height,
-          imageUrl: block.imageUrl, title: block.title,
-          ownerUsername: block.ownerUsername, url: block.url,
-        });
-        return { ...state };
+        const blocks = new Map(state.blocks);
+        blocks.set(block.id, toCanvasBlock(block));
+        return { ...state, blocks };
       });
     },
     addBlocks(blocks: PixelBlock[]) {
       update((state) => {
-        blocks.forEach((b) =>
-          state.blocks.set(b.id, {
-            id: b.id, x: b.x, y: b.y, width: b.width, height: b.height,
-            imageUrl: b.imageUrl, title: b.title, ownerUsername: b.ownerUsername, url: b.url,
-          })
-        );
-        return { ...state };
+        const newBlocks = new Map(state.blocks);
+        blocks.forEach((b) => newBlocks.set(b.id, toCanvasBlock(b)));
+        return { ...state, blocks: newBlocks };
       });
     },
     setViewport(viewport: ViewportBounds) {

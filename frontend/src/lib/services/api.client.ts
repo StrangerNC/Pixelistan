@@ -2,7 +2,7 @@ import { browser } from '$app/environment';
 
 const BASE_URL = browser
   ? (import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8080')
-  : 'http://backend:8080';
+  : (import.meta.env.API_URL ?? 'http://backend:8080');
 
 let accessToken: string | null = null;
 
@@ -12,9 +12,12 @@ export function setAccessToken(token: string | null) {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) ?? {}),
   };
+
+  if (options.body && typeof options.body === 'string') {
+    headers['Content-Type'] ??= 'application/json';
+  }
 
   if (accessToken) {
     headers['Authorization'] = `Bearer ${accessToken}`;
@@ -45,7 +48,10 @@ export const apiClient = {
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
       body: form,
     });
-    if (!res.ok) throw new Error(`Upload failed: ${res.statusText}`);
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(error.error ?? `Upload failed: HTTP ${res.status}`);
+    }
     return res.json();
   },
 };
