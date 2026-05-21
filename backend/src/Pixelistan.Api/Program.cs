@@ -8,6 +8,7 @@ using Pixelistan.Api.Hubs;
 using Pixelistan.Api.Middleware;
 using Pixelistan.Api.Modules.Auth;
 using Pixelistan.Api.Modules.Pixels;
+using Pixelistan.Api.Modules.Uploads;
 using Pixelistan.Api.Services;
 using Pixelistan.Application.Interfaces;
 using Pixelistan.Infrastructure.Cache;
@@ -180,7 +181,7 @@ app.MapGet("/health/ready", async (AppDbContext db, IConnectionMultiplexer redis
 // Module endpoints will be added in P2-T4 through P2-T7
 app.MapAuthEndpoints();
 app.MapPixelEndpoints();
-// app.MapUploadEndpoints();
+app.MapUploadEndpoints();
 // app.MapPaymentEndpoints();
 // app.MapUserEndpoints();
 // app.MapAdminEndpoints();
