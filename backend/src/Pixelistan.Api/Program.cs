@@ -48,7 +48,10 @@ builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);
 builder.Services.AddSignalR();
 
 // JWT Auth
-var jwtSecret = builder.Configuration["Jwt:Secret"]!;
+var jwtSecret = builder.Configuration["Jwt:Secret"]
+    ?? throw new InvalidOperationException("Jwt:Secret is required.");
+if (jwtSecret.Length < 32)
+    throw new InvalidOperationException("Jwt:Secret must be at least 32 characters.");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -103,7 +106,8 @@ builder.Services.AddRateLimiter(opt =>
 });
 
 // CORS
-var corsOrigins = builder.Configuration["App:CorsOrigins"]?.Split(',') ?? ["http://localhost:5173"];
+var corsOrigins = builder.Configuration["App:CorsOrigins"]?.Split(',', StringSplitOptions.RemoveEmptyEntries)
+    ?? throw new InvalidOperationException("App:CorsOrigins must be configured.");
 builder.Services.AddCors(opt => opt.AddPolicy("Default", policy =>
     policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
@@ -124,8 +128,6 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// Serve local uploads as static files
-builder.Services.AddDirectoryBrowser();
 
 var app = builder.Build();
 
@@ -138,8 +140,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<ErrorHandlingMiddleware>();
-app.UseSwagger();
-app.UseSwaggerUI();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 app.UseStaticFiles();
 app.UseCors("Default");
 app.UseRateLimiter();
@@ -151,7 +156,7 @@ app.MapHub<CanvasHub>("/hubs/canvas");
 
 // Health checks
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
-app.MapGet("/health/ready", async (AppDbContext db, IConnectionMultiplexer redis) =>
+app.MapGet("/health/ready", async (AppDbContext db, IConnectionMultiplexer redis, ILogger<Program> logger) =>
 {
     try
     {
@@ -161,7 +166,8 @@ app.MapGet("/health/ready", async (AppDbContext db, IConnectionMultiplexer redis
     }
     catch (Exception ex)
     {
-        return Results.Problem(ex.Message);
+        logger.LogError(ex, "Readiness check failed");
+        return Results.Problem("Service not ready", statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
 

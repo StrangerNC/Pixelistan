@@ -14,6 +14,7 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception");
+            if (context.Response.HasStarted) return;
             context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
             context.Response.ContentType = "application/json";
             var response = new { error = "Internal server error", traceId = context.TraceIdentifier };
