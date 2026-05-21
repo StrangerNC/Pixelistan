@@ -1,4 +1,5 @@
 using MediatR;
+using Pixelistan.Api.Exceptions;
 using Pixelistan.Application.Interfaces;
 using Pixelistan.Domain.Entities;
 using Pixelistan.Infrastructure.Persistence;
@@ -13,40 +14,36 @@ public record UploadResult(Guid UploadId, string Url, int Width, int Height);
 
 public class UploadImageHandler(
     IStorageService storage,
-    AppDbContext db,
-    IConfiguration config) : IRequestHandler<UploadImageCommand, UploadResult>
+    AppDbContext db) : IRequestHandler<UploadImageCommand, UploadResult>
 {
     private static readonly HashSet<string> AllowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
-    private static readonly byte[][] MagicBytes =
-    [
-        [0xFF, 0xD8, 0xFF],          // JPEG
-        [0x89, 0x50, 0x4E, 0x47],    // PNG
-        [0x52, 0x49, 0x46, 0x46],    // WEBP (RIFF)
-    ];
 
     public async Task<UploadResult> Handle(UploadImageCommand req, CancellationToken ct)
     {
         if (req.File.Length > 5 * 1024 * 1024)
-            throw new InvalidOperationException("File size exceeds 5MB limit");
+            throw new BadRequestException("File size exceeds 5MB limit");
 
         if (!AllowedMimeTypes.Contains(req.File.ContentType))
-            throw new InvalidOperationException("Only JPEG, PNG, and WebP images are allowed");
+            throw new BadRequestException("Only JPEG, PNG, and WebP images are allowed");
 
         // Magic bytes validation
         await using var stream = req.File.OpenReadStream();
-        var header = new byte[8];
-        await stream.ReadAsync(header, ct);
+        var header = new byte[12];
+        await stream.ReadExactlyAsync(header, ct);
         stream.Seek(0, SeekOrigin.Begin);
 
-        var isValid = MagicBytes.Any(magic =>
-            header.Take(magic.Length).SequenceEqual(magic));
-        if (!isValid) throw new InvalidOperationException("Invalid file format");
+        var isJpeg = header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+        var isPng = header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47;
+        var isWebp = header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46
+                  && header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50;
+        var isValid = isJpeg || isPng || isWebp;
+        if (!isValid) throw new BadRequestException("Invalid file format");
 
         // Process image with ImageSharp
         using var image = await Image.LoadAsync(stream, ct);
 
         if (image.Width < 10 || image.Height < 10)
-            throw new InvalidOperationException("Image must be at least 10x10 pixels");
+            throw new BadRequestException("Image must be at least 10x10 pixels");
 
         if (image.Width > 2000 || image.Height > 2000)
             image.Mutate(x => x.Resize(new ResizeOptions
@@ -55,7 +52,7 @@ public class UploadImageHandler(
                 Mode = ResizeMode.Max
             }));
 
-        var processedStream = new MemoryStream();
+        using var processedStream = new MemoryStream();
         await image.SaveAsync(processedStream, new WebpEncoder { Quality = 85 }, ct);
         processedStream.Seek(0, SeekOrigin.Begin);
 

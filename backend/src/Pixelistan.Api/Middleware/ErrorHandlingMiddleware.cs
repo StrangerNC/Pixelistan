@@ -21,6 +21,10 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
 
             switch (ex)
             {
+                case BadRequestException:
+                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message }));
+                    break;
                 case ConflictException:
                     context.Response.StatusCode = StatusCodes.Status409Conflict;
                     await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message }));
