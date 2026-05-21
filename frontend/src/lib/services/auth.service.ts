@@ -1,3 +1,4 @@
+import { get } from 'svelte/store';
 import { apiClient } from './api.client';
 import { authStore } from '$lib/stores/auth.store';
 import type { AuthResult } from '$lib/types/api.types';
@@ -19,7 +20,8 @@ export const authService = {
     return result;
   },
 
-  async logout(refreshToken: string) {
+  async logout() {
+    const refreshToken = get(authStore).refreshToken;
     await apiClient.post('/api/v1/auth/logout', { refreshToken }).catch(() => {});
     authStore.logout();
   },

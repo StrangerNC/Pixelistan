@@ -1,5 +1,6 @@
 import * as signalR from '@microsoft/signalr';
 import { browser } from '$app/environment';
+import { get } from 'svelte/store';
 import { canvasStore } from '$lib/stores/canvas.store';
 import { realtimeStore } from '$lib/stores/realtime.store';
 import type { PixelBlock, Stats } from '$lib/types/api.types';
@@ -9,6 +10,11 @@ const SIGNALR_URL = browser
   : '';
 
 let connection: signalR.HubConnection | null = null;
+
+async function joinCurrentViewport(conn: signalR.HubConnection) {
+  const { viewport } = get(canvasStore);
+  await conn.invoke('JoinViewport', viewport.x, viewport.y, viewport.width, viewport.height);
+}
 
 export function getSignalRConnection() {
   if (!browser || connection) return connection;
@@ -31,8 +37,9 @@ export function getSignalRConnection() {
     realtimeStore.setConnected(false);
   });
 
-  connection.onreconnected(() => {
+  connection.onreconnected(async () => {
     realtimeStore.setConnected(true);
+    await joinCurrentViewport(connection!);
   });
 
   connection.onclose(() => {
@@ -49,14 +56,16 @@ export async function startSignalR() {
   try {
     await conn.start();
     realtimeStore.setConnected(true);
-    await conn.invoke('JoinViewport', 0, 0, 1000, 1000);
+    await joinCurrentViewport(conn);
   } catch (err) {
     console.error('SignalR connection failed:', err);
+    connection = null;
   }
 }
 
 export async function stopSignalR() {
-  if (connection?.state === signalR.HubConnectionState.Connected) {
+  if (connection && connection.state !== signalR.HubConnectionState.Disconnected) {
     await connection.stop();
+    connection = null;
   }
 }
