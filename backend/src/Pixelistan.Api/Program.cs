@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Pixelistan.Api.Hubs;
 using Pixelistan.Api.Middleware;
+using Pixelistan.Api.Modules.Auth;
+using Pixelistan.Api.Services;
 using Pixelistan.Application.Interfaces;
 using Pixelistan.Infrastructure.Cache;
 using Pixelistan.Infrastructure.Moderation;
@@ -30,6 +32,9 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 // Repositories
 builder.Services.AddScoped<IPixelBlockRepository, PixelBlockRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+
+// Auth services
+builder.Services.AddScoped<TokenService>();
 
 // Infrastructure services
 builder.Services.AddSingleton<ICacheService, RedisCacheService>();
@@ -172,7 +177,7 @@ app.MapGet("/health/ready", async (AppDbContext db, IConnectionMultiplexer redis
 });
 
 // Module endpoints will be added in P2-T4 through P2-T7
-// app.MapAuthEndpoints();
+app.MapAuthEndpoints();
 // app.MapPixelEndpoints();
 // app.MapUploadEndpoints();
 // app.MapPaymentEndpoints();
