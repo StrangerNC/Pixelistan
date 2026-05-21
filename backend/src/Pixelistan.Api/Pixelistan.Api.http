@@ -1,0 +1,6 @@
+@Pixelistan.Api_HostAddress = http://localhost:5172
+
+GET {{Pixelistan.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pixelistan.Api/Pixelistan.Api.csproj" />
+    <Project Path="src/Pixelistan.Application/Pixelistan.Application.csproj" />
+    <Project Path="src/Pixelistan.Domain/Pixelistan.Domain.csproj" />
+    <Project Path="src/Pixelistan.Infrastructure/Pixelistan.Infrastructure.csproj" />
+  </Folder>
+</Solution>
