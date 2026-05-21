@@ -12,11 +12,14 @@
 
   let canvasEl: HTMLCanvasElement;
   let engine: CanvasEngine | null = null;
+  let prevSelectionMode = false;
 
   $: if (engine) {
-    if (selectionMode) {
-      engine.enableSelection((rect: SelectionRect) => handleSelection(rect));
-    } else {
+    if (selectionMode && !prevSelectionMode) {
+      prevSelectionMode = true;
+      engine.enableSelection((rect) => handleSelection(rect));
+    } else if (!selectionMode && prevSelectionMode) {
+      prevSelectionMode = false;
       engine.disableSelection();
     }
   }
