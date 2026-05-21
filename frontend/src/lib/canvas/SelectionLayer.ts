@@ -13,13 +13,15 @@ export class SelectionLayer {
 
   constructor(parent: PIXI.Container, private spatialIndex: SpatialIndex) {
     this.container = new PIXI.Container();
+    this.container.eventMode = 'static';
+    this.container.hitArea = new PIXI.Rectangle(0, 0, 1000, 1000);
     this.graphics = new PIXI.Graphics();
     this.container.addChild(this.graphics);
     parent.addChild(this.container);
   }
 
   enable(onSelect: (rect: SelectionRect) => void) {
-    this.container.interactive = true;
+    this.container.eventMode = 'static';
 
     this.container.on('pointerdown', (e: PIXI.FederatedPointerEvent) => {
       const pos = e.getLocalPosition(this.container);
@@ -47,7 +49,7 @@ export class SelectionLayer {
   }
 
   disable() {
-    this.container.interactive = false;
+    this.container.eventMode = 'none';
     this.container.removeAllListeners();
     this.graphics.clear();
     this.currentRect = null;

@@ -30,6 +30,7 @@ export class BlockRenderer {
     const existing = this.sprites.get(block.id);
     if (existing) {
       this.container.removeChild(existing);
+      existing.destroy();
       this.sprites.delete(block.id);
     }
     this.addBlock(block, scale);
@@ -39,6 +40,7 @@ export class BlockRenderer {
     const sprite = this.sprites.get(id);
     if (sprite) {
       this.container.removeChild(sprite);
+      sprite.destroy();
       this.sprites.delete(id);
     }
   }
@@ -76,7 +78,19 @@ export class BlockRenderer {
   }
 
   clear() {
-    this.container.removeChildren();
+    for (const sprite of this.sprites.values()) {
+      sprite.destroy();
+    }
     this.sprites.clear();
+    for (const texture of this.textureCache.values()) {
+      texture.destroy(true);
+    }
+    this.textureCache.clear();
+    this.container.removeChildren();
+  }
+
+  destroy() {
+    this.clear();
+    this.container.destroy();
   }
 }

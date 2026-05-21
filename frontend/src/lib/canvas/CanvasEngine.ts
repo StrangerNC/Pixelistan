@@ -25,6 +25,8 @@ export class CanvasEngine {
   private selectionLayer: SelectionLayer;
   private hoverLayer: HoverLayer;
   private loadDebounce: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
+  private pointerDownPos: { x: number; y: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement, callbacks: CanvasEngineCallbacks) {
     this.app = new PIXI.Application({
@@ -66,9 +68,19 @@ export class CanvasEngine {
     this.hoverLayer = new HoverLayer(this.viewport, this.spatialIndex, callbacks.onHover);
     this.selectionLayer = new SelectionLayer(this.viewport, this.spatialIndex);
 
-    // Click on block
-    this.viewport.on('pointerup', (e: PIXI.FederatedPointerEvent) => {
+    // Click on block (track pointer movement to distinguish click from drag)
+    this.viewport.on('pointerdown', (e: PIXI.FederatedPointerEvent) => {
       const pos = e.getLocalPosition(this.viewport);
+      this.pointerDownPos = { x: pos.x, y: pos.y };
+    });
+
+    this.viewport.on('pointerup', (e: PIXI.FederatedPointerEvent) => {
+      if (!this.pointerDownPos) return;
+      const pos = e.getLocalPosition(this.viewport);
+      const dx = pos.x - this.pointerDownPos.x;
+      const dy = pos.y - this.pointerDownPos.y;
+      this.pointerDownPos = null;
+      if (Math.sqrt(dx * dx + dy * dy) > 5) return; // was a drag
       const block = this.spatialIndex.getAt(Math.floor(pos.x), Math.floor(pos.y));
       if (block) callbacks.onBlockClick(block);
     });
@@ -99,12 +111,16 @@ export class CanvasEngine {
 
   enableSelection(onSelect: (rect: SelectionRect) => void) {
     this.selectionLayer.enable(onSelect);
-    this.viewport.pause = true;
+    this.viewport.plugins.pause('drag');
+    this.viewport.plugins.pause('pinch');
+    this.viewport.plugins.pause('wheel');
   }
 
   disableSelection() {
     this.selectionLayer.disable();
-    this.viewport.pause = false;
+    this.viewport.plugins.resume('drag');
+    this.viewport.plugins.resume('pinch');
+    this.viewport.plugins.resume('wheel');
   }
 
   centerCanvas() {
@@ -113,8 +129,11 @@ export class CanvasEngine {
   }
 
   destroy() {
+    this.destroyed = true;
     if (this.loadDebounce) clearTimeout(this.loadDebounce);
-    this.app.destroy(false);
+    this.hoverLayer.destroy();
+    this.blockRenderer.destroy();
+    this.app.destroy(true, { children: true, texture: true, baseTexture: true });
   }
 
   private getViewportBounds(): ViewportBounds {
@@ -134,7 +153,9 @@ export class CanvasEngine {
 
   private async loadChunks() {
     const bounds = this.getViewportBounds();
-    await this.chunkLoader.loadViewport(bounds, (blocks) => this.addBlocks(blocks));
+    await this.chunkLoader.loadViewport(bounds, (blocks) => {
+      if (!this.destroyed) this.addBlocks(blocks);
+    });
   }
 
   private drawGrid(): PIXI.Graphics {
