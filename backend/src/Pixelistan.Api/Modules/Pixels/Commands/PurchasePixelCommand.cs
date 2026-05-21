@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 using Pixelistan.Application.DTOs;
 using Pixelistan.Application.Interfaces;
 using Pixelistan.Domain.Entities;
@@ -21,7 +22,8 @@ public class PurchasePixelHandler(
     ICanvasNotificationService notifications,
     ICacheService cache,
     AppDbContext db,
-    IConfiguration config) : IRequestHandler<PurchasePixelCommand, PixelBlockDto>
+    IConfiguration config,
+    IServiceScopeFactory scopeFactory) : IRequestHandler<PurchasePixelCommand, PixelBlockDto>
 {
     public async Task<PixelBlockDto> Handle(PurchasePixelCommand req, CancellationToken ct)
     {
@@ -32,7 +34,7 @@ public class PurchasePixelHandler(
         var price = await CalculatePriceAsync(req.X, req.Y, req.Width, req.Height, basePrice, ct);
 
         var upload = await db.Uploads.FindAsync([req.UploadId], ct)
-            ?? throw new InvalidOperationException("Upload not found");
+            ?? throw new NotFoundException("Upload not found");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -80,21 +82,33 @@ public class PurchasePixelHandler(
 
             _ = Task.Run(async () =>
             {
-                var moderationResult = await moderation.CheckImageAsync(block.ImageUrl!, CancellationToken.None);
-                block.Status = moderationResult == ModerationResult.Approved
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var scopedBlocks = scope.ServiceProvider.GetRequiredService<IPixelBlockRepository>();
+                var scopedUsers = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+                var scopedCache = scope.ServiceProvider.GetRequiredService<ICacheService>();
+                var scopedModeration = scope.ServiceProvider.GetRequiredService<IModerationService>();
+                var scopedNotifications = scope.ServiceProvider.GetRequiredService<ICanvasNotificationService>();
+                var scopedDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+                var bgBlock = await scopedBlocks.GetByIdAsync(block.Id);
+                var bgUpload = await scopedDb.Uploads.FindAsync(upload.Id);
+                if (bgBlock is null || bgUpload is null) return;
+
+                var moderationResult = await scopedModeration.CheckImageAsync(bgBlock.ImageUrl!, CancellationToken.None);
+                bgBlock.Status = moderationResult == ModerationResult.Approved
                     ? PixelBlockStatus.Active
                     : PixelBlockStatus.Rejected;
-                upload.ModerationStatus = moderationResult == ModerationResult.Approved
+                bgUpload.ModerationStatus = moderationResult == ModerationResult.Approved
                     ? ModerationStatus.Approved
                     : ModerationStatus.Rejected;
-                await blocks.SaveChangesAsync(CancellationToken.None);
+                await scopedBlocks.SaveChangesAsync(CancellationToken.None);
 
-                if (block.Status == PixelBlockStatus.Active)
+                if (bgBlock.Status == PixelBlockStatus.Active)
                 {
-                    var owner = await users.GetByIdAsync(req.UserId);
-                    var dto = MapToDto(block, owner!.Username);
-                    await notifications.BroadcastBlockPurchasedAsync(dto);
-                    await cache.RemoveByPatternAsync("canvas:viewport:*");
+                    var owner = await scopedUsers.GetByIdAsync(req.UserId);
+                    var dto = MapToDto(bgBlock, owner!.Username);
+                    await scopedNotifications.BroadcastBlockPurchasedAsync(dto);
+                    await scopedCache.RemoveByPatternAsync("canvas:viewport:*");
                 }
             });
 
@@ -112,7 +126,7 @@ public class PurchasePixelHandler(
     {
         var area = width * height;
         var zones = await cache.GetAsync<List<PricingZone>>("pricing:zones", ct);
-        if (zones is null) return basePrice * area;
+        if (zones is null) return decimal.Round(basePrice * area, 2, MidpointRounding.AwayFromZero);
 
         var multiplier = 1.0m;
         var centerX = x + width / 2;
@@ -126,7 +140,7 @@ public class PurchasePixelHandler(
                 break;
             }
         }
-        return basePrice * area * multiplier;
+        return decimal.Round(basePrice * area * multiplier, 2, MidpointRounding.AwayFromZero);
     }
 
     private static PixelBlockDto MapToDto(PixelBlock b, string username) =>

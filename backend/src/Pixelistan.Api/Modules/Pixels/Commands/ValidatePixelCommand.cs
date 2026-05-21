@@ -45,7 +45,7 @@ public class ValidatePixelHandler(
 
         var zones = await cache.GetAsync<List<PricingZone>>("pricing:zones", ct);
         if (zones is null)
-            return basePrice * area;
+            return decimal.Round(basePrice * area, 2, MidpointRounding.AwayFromZero);
 
         var multiplier = 1.0m;
         var centerX = x + width / 2;
@@ -60,6 +60,6 @@ public class ValidatePixelHandler(
             }
         }
 
-        return basePrice * area * multiplier;
+        return decimal.Round(basePrice * area * multiplier, 2, MidpointRounding.AwayFromZero);
     }
 }

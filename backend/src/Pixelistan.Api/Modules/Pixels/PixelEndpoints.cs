@@ -12,7 +12,11 @@ public static class PixelEndpoints
         var group = app.MapGroup("/api/v1/pixels").WithTags("Pixels");
 
         group.MapGet("", async (int x, int y, int w, int h, IMediator mediator, CancellationToken ct) =>
-            Results.Ok(await mediator.Send(new GetViewportQuery(x, y, w, h), ct)));
+        {
+            if (x < 0 || y < 0 || w <= 0 || h <= 0 || w > 1000 || h > 1000)
+                return Results.BadRequest("Invalid viewport parameters");
+            return Results.Ok(await mediator.Send(new GetViewportQuery(x, y, w, h), ct));
+        });
 
         group.MapGet("{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
         {

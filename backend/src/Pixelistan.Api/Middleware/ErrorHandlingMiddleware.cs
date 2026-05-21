@@ -25,6 +25,10 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
                     context.Response.StatusCode = StatusCodes.Status409Conflict;
                     await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message }));
                     break;
+                case NotFoundException:
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message }));
+                    break;
                 case UnauthorizedAccessException:
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = "Unauthorized" }));
