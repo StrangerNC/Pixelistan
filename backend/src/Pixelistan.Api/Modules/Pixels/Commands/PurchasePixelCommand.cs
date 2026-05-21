@@ -29,7 +29,7 @@ public class PurchasePixelHandler(
         if (hasOverlap) throw new ConflictException("Area is already taken");
 
         var basePrice = decimal.TryParse(config["App:BasePricePerPixel"], out var bp) ? bp : 1m;
-        var price = basePrice * req.Width * req.Height;
+        var price = await CalculatePriceAsync(req.X, req.Y, req.Width, req.Height, basePrice, ct);
 
         var upload = await db.Uploads.FindAsync([req.UploadId], ct)
             ?? throw new InvalidOperationException("Upload not found");
@@ -106,6 +106,27 @@ public class PurchasePixelHandler(
             await tx.RollbackAsync(ct);
             throw;
         }
+    }
+
+    private async Task<decimal> CalculatePriceAsync(int x, int y, int width, int height, decimal basePrice, CancellationToken ct)
+    {
+        var area = width * height;
+        var zones = await cache.GetAsync<List<PricingZone>>("pricing:zones", ct);
+        if (zones is null) return basePrice * area;
+
+        var multiplier = 1.0m;
+        var centerX = x + width / 2;
+        var centerY = y + height / 2;
+        foreach (var zone in zones.OrderByDescending(z => z.PriceMultiplier))
+        {
+            if (centerX >= zone.X && centerX < zone.X + zone.Width &&
+                centerY >= zone.Y && centerY < zone.Y + zone.Height)
+            {
+                multiplier = zone.PriceMultiplier;
+                break;
+            }
+        }
+        return basePrice * area * multiplier;
     }
 
     private static PixelBlockDto MapToDto(PixelBlock b, string username) =>
