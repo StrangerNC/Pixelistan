@@ -1,0 +1,68 @@
+using Microsoft.EntityFrameworkCore;
+using Pixelistan.Application.DTOs;
+using Pixelistan.Application.Interfaces;
+using Pixelistan.Domain.Enums;
+using Pixelistan.Infrastructure.Persistence;
+
+namespace Pixelistan.Api.Modules.Admin;
+
+public record ModerateRequest(string Action);
+
+public static class AdminEndpoints
+{
+    public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
+    {
+        var adminGroup = app.MapGroup("/api/v1/admin").WithTags("Admin")
+            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Admin"));
+
+        adminGroup.MapGet("/pixels", async (string? status, int page, int pageSize, IPixelBlockRepository blocks, CancellationToken ct) =>
+        {
+            var blockStatus = status switch
+            {
+                "pending" => PixelBlockStatus.PendingModeration,
+                "active" => PixelBlockStatus.Active,
+                "rejected" => PixelBlockStatus.Rejected,
+                _ => PixelBlockStatus.PendingModeration
+            };
+            var result = await blocks.GetByStatusAsync(blockStatus, page > 0 ? page : 1, pageSize > 0 ? pageSize : 20, ct);
+            return Results.Ok(result.Select(b => new PixelBlockDto(b.Id, b.X, b.Y, b.Width, b.Height,
+                b.Title, b.Url, b.ImageUrl, b.Status, b.Owner?.Username ?? "", b.PurchasePrice, b.Views, b.Clicks, b.CreatedAt)));
+        });
+
+        adminGroup.MapPatch("/pixels/{id:guid}/moderate", async (Guid id, ModerateRequest req, AppDbContext db, ICacheService cache, CancellationToken ct) =>
+        {
+            var block = await db.PixelBlocks.FindAsync([id], ct);
+            if (block is null) return Results.NotFound();
+            block.Status = req.Action == "approve" ? PixelBlockStatus.Active : PixelBlockStatus.Rejected;
+            block.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+            await cache.RemoveByPatternAsync("canvas:viewport:*", ct);
+            return Results.Ok(new { block.Id, block.Status });
+        });
+
+        adminGroup.MapPost("/users/{id:guid}/ban", async (Guid id, AppDbContext db, CancellationToken ct) =>
+        {
+            var user = await db.Users.FindAsync([id], ct);
+            if (user is null) return Results.NotFound();
+            user.IsBanned = true;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { user.Id, user.IsBanned });
+        });
+
+        adminGroup.MapGet("/stats", async (IPixelBlockRepository blocks, ICacheService cache, CancellationToken ct) =>
+        {
+            var cacheKey = "canvas:stats";
+            var cached = await cache.GetAsync<StatsDto>(cacheKey, ct);
+            if (cached is not null) return Results.Ok(cached);
+
+            var totalBlocks = await blocks.GetTotalSoldAsync(ct);
+            var totalPixels = await blocks.GetTotalPixelsSoldAsync(ct);
+            var stats = new StatsDto(totalBlocks, totalPixels, 0, 0);
+            await cache.SetAsync(cacheKey, stats, TimeSpan.FromSeconds(10), ct);
+            return Results.Ok(stats);
+        });
+
+        return app;
+    }
+}

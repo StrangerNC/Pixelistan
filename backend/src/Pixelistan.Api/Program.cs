@@ -6,9 +6,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Pixelistan.Api.Hubs;
 using Pixelistan.Api.Middleware;
+using Pixelistan.Api.Modules.Admin;
 using Pixelistan.Api.Modules.Auth;
+using Pixelistan.Api.Modules.Payments;
 using Pixelistan.Api.Modules.Pixels;
 using Pixelistan.Api.Modules.Uploads;
+using Pixelistan.Api.Modules.Users;
 using Pixelistan.Api.Services;
 using Pixelistan.Application.Interfaces;
 using Pixelistan.Infrastructure.Cache;
@@ -182,8 +185,8 @@ app.MapGet("/health/ready", async (AppDbContext db, IConnectionMultiplexer redis
 app.MapAuthEndpoints();
 app.MapPixelEndpoints();
 app.MapUploadEndpoints();
-// app.MapPaymentEndpoints();
-// app.MapUserEndpoints();
-// app.MapAdminEndpoints();
+app.MapPaymentEndpoints();
+app.MapUserEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();
