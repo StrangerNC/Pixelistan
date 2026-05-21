@@ -12,7 +12,7 @@ public static class AuthEndpoints
         group.MapPost("/register", async (RegisterCommand command, IMediator mediator, CancellationToken ct) =>
         {
             var result = await mediator.Send(command, ct);
-            return Results.Ok(result);
+            return Results.Created("/api/v1/auth/me", result);
         }).RequireRateLimiting("auth");
 
         group.MapPost("/login", async (LoginCommand command, IMediator mediator, CancellationToken ct) =>

@@ -1,4 +1,6 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Pixelistan.Api.Exceptions;
 using Pixelistan.Application.Interfaces;
 using Pixelistan.Api.Services;
 using Pixelistan.Domain.Entities;
@@ -14,9 +16,9 @@ public class RegisterHandler(IUserRepository users, TokenService tokens) : IRequ
     public async Task<AuthResult> Handle(RegisterCommand request, CancellationToken ct)
     {
         if (await users.EmailExistsAsync(request.Email, ct))
-            throw new InvalidOperationException("Email already registered");
+            throw new ConflictException("Email already registered");
         if (await users.UsernameExistsAsync(request.Username, ct))
-            throw new InvalidOperationException("Username already taken");
+            throw new ConflictException("Username already taken");
 
         var user = new User
         {
@@ -34,7 +36,14 @@ public class RegisterHandler(IUserRepository users, TokenService tokens) : IRequ
             ExpiresAt = DateTimeOffset.UtcNow.AddDays(7)
         };
         await users.AddSessionAsync(session, ct);
-        await users.SaveChangesAsync(ct);
+        try
+        {
+            await users.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            throw new ConflictException("Email or username already registered");
+        }
 
         return new AuthResult(
             tokens.GenerateAccessToken(user),

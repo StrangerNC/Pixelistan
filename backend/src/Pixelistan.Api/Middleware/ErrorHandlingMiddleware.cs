@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Pixelistan.Api.Exceptions;
 
 namespace Pixelistan.Api.Middleware;
 
@@ -15,10 +16,24 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
         {
             logger.LogError(ex, "Unhandled exception");
             if (context.Response.HasStarted) return;
-            context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+
             context.Response.ContentType = "application/json";
-            var response = new { error = "Internal server error", traceId = context.TraceIdentifier };
-            await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+
+            switch (ex)
+            {
+                case ConflictException:
+                    context.Response.StatusCode = StatusCodes.Status409Conflict;
+                    await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message }));
+                    break;
+                case UnauthorizedAccessException:
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = "Unauthorized" }));
+                    break;
+                default:
+                    context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                    await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = "Internal server error", traceId = context.TraceIdentifier }));
+                    break;
+            }
         }
     }
 }

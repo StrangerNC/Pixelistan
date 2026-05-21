@@ -24,7 +24,7 @@ public class TokenService(IConfiguration config)
             issuer: config["Jwt:Issuer"],
             audience: config["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(int.Parse(config["Jwt:AccessTokenMinutes"] ?? "15")),
+            expires: DateTime.UtcNow.AddMinutes(int.TryParse(config["Jwt:AccessTokenMinutes"], out var minutes) ? minutes : 15),
             signingCredentials: creds
         );
         return new JwtSecurityTokenHandler().WriteToken(token);
@@ -36,6 +36,6 @@ public class TokenService(IConfiguration config)
     public string HashToken(string token)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
-        return Convert.ToHexString(bytes).ToLower();
+        return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 }
