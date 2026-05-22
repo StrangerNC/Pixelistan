@@ -7,11 +7,14 @@
 
   let blocks: PixelBlock[] = [];
   let loading = true;
+  let error = '';
 
   onMount(async () => {
     if (!$isAuthenticated) { void goto('/auth/login'); return; }
     try {
       blocks = await apiClient.get<PixelBlock[]>('/api/v1/users/me/pixels');
+    } catch (e: unknown) {
+      error = e instanceof Error ? e.message : 'Failed to load pixels';
     } finally {
       loading = false;
     }
@@ -31,6 +34,8 @@
 
   {#if loading}
     <p class="text-slate-400">Loading...</p>
+  {:else if error}
+    <p role="alert" class="text-red-400">{error}</p>
   {:else if blocks.length === 0}
     <div class="text-center py-12 text-slate-400">
       <p>No pixels yet.</p>

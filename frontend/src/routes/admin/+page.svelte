@@ -9,13 +9,17 @@
   let blocks: PixelBlock[] = [];
   let stats: Stats | null = null;
   let filter = 'pending';
+  let prevFilter = 'pending';
   let loading = true;
-  let initialized = false;
+  let blocksError = '';
 
   async function loadBlocks() {
     loading = true;
+    blocksError = '';
     try {
       blocks = await apiClient.get<PixelBlock[]>(`/api/v1/admin/pixels?status=${filter}&page=1&pageSize=50`);
+    } catch (e: unknown) {
+      blocksError = e instanceof Error ? e.message : 'Failed to load blocks';
     } finally {
       loading = false;
     }
@@ -25,7 +29,7 @@
     try {
       stats = await apiClient.get<Stats>('/api/v1/admin/stats');
     } catch {
-      // stats are non-critical
+      // stats are non-critical, silently skip
     }
   }
 
@@ -34,12 +38,12 @@
       void goto('/');
       return;
     }
-    initialized = true;
     loadBlocks();
     loadStats();
   });
 
-  $: if (initialized) loadBlocks(), filter;
+  // Re-load only on filter changes after initial mount (not on mount itself)
+  $: if (filter !== prevFilter) { prevFilter = filter; loadBlocks(); }
 </script>
 
 <svelte:head><title>Admin — Pixelistan</title></svelte:head>
@@ -75,6 +79,8 @@
 
   {#if loading}
     <p class="text-slate-400">Loading...</p>
+  {:else if blocksError}
+    <p role="alert" class="text-red-400">{blocksError}</p>
   {:else if blocks.length === 0}
     <p class="text-slate-400">No blocks with status "{filter}"</p>
   {:else}
