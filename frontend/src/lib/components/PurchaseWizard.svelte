@@ -9,6 +9,15 @@
   let uploading = false;
   let purchasing = false;
 
+  // Local copies for form inputs — synced from store when entering details step
+  let localTitle = '';
+  let localUrl = '';
+
+  $: if ($purchaseStore.step === 'details') {
+    localTitle = $purchaseStore.title;
+    localUrl = $purchaseStore.url;
+  }
+
   async function handleFileUpload(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -24,17 +33,14 @@
   }
 
   async function handlePurchase() {
-    if (!$purchaseStore.selection || !$purchaseStore.uploadId) return;
+    if (purchasing) return;
+    const { selection, uploadId, title } = $purchaseStore;
+    if (!selection || !uploadId || !title) return;
     purchasing = true;
     try {
       await pixelService.purchase(
-        $purchaseStore.selection.x,
-        $purchaseStore.selection.y,
-        $purchaseStore.selection.width,
-        $purchaseStore.selection.height,
-        $purchaseStore.title,
-        $purchaseStore.url || null,
-        $purchaseStore.uploadId
+        selection.x, selection.y, selection.width, selection.height,
+        title, $purchaseStore.url || null, uploadId
       );
       purchaseStore.setSuccess();
     } catch (err: unknown) {
@@ -43,13 +49,18 @@
       purchasing = false;
     }
   }
+
+  function goBackToDetails() {
+    const { selection, price } = $purchaseStore;
+    if (selection && price !== null) purchaseStore.setSelection(selection, price);
+  }
 </script>
 
 {#if $purchaseStore.step === 'idle'}
   <div class="text-center space-y-4">
     <p class="text-slate-400">Select an area on the canvas to start</p>
     <button
-      on:click={() => { if (!$isAuthenticated) { void goto('/auth/login'); } else { purchaseStore.startSelection(); } }}
+      on:click={() => { if (!$isAuthenticated) { void goto('/auth/login?returnTo=/buy'); } else { purchaseStore.startSelection(); } }}
       class="px-6 py-3 bg-gradient-to-r from-accent-indigo to-accent-violet text-white font-semibold rounded-xl hover:opacity-90 transition-opacity"
     >Select Area on Canvas</button>
   </div>
@@ -67,18 +78,18 @@
     <div class="glass rounded-xl p-3 text-sm">
       <p class="text-slate-400">Selected: <span class="text-white">{$purchaseStore.selection?.width}×{$purchaseStore.selection?.height}px</span>
       at <span class="text-white">({$purchaseStore.selection?.x}, {$purchaseStore.selection?.y})</span></p>
-      <p class="text-accent-indigo font-semibold text-lg mt-1">₽{$purchaseStore.price?.toFixed(2)}</p>
+      <p class="text-accent-indigo font-semibold text-lg mt-1">₽{($purchaseStore.price ?? 0).toFixed(2)}</p>
     </div>
 
     <div>
       <label for="pw-title" class="block text-sm text-slate-400 mb-1">Title *</label>
-      <input id="pw-title" bind:value={$purchaseStore.title} type="text" maxlength="100" required
+      <input id="pw-title" bind:value={localTitle} type="text" maxlength="100" required
         class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo" />
     </div>
 
     <div>
       <label for="pw-link" class="block text-sm text-slate-400 mb-1">Link (optional)</label>
-      <input id="pw-link" bind:value={$purchaseStore.url} type="url"
+      <input id="pw-link" bind:value={localUrl} type="url"
         class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-accent-indigo" />
     </div>
 
@@ -106,11 +117,8 @@
     <div class="flex gap-2">
       <button on:click={() => purchaseStore.reset()} class="flex-1 py-2 border border-border text-slate-400 rounded-lg text-sm hover:text-white transition-colors">Back</button>
       <button
-        on:click={() => {
-          if ($purchaseStore.title && $purchaseStore.uploadId)
-            purchaseStore.setDetails($purchaseStore.title, $purchaseStore.url);
-        }}
-        disabled={!$purchaseStore.title || !$purchaseStore.uploadId || uploading}
+        on:click={() => { if (localTitle && $purchaseStore.uploadId) purchaseStore.setDetails(localTitle, localUrl); }}
+        disabled={!localTitle || !$purchaseStore.uploadId || uploading}
         class="flex-1 py-2 bg-accent-indigo hover:bg-accent-indigo/80 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
       >Continue →</button>
     </div>
@@ -126,7 +134,7 @@
       <p><span class="text-slate-400">Title:</span> <span class="text-white">{$purchaseStore.title}</span></p>
       {#if $purchaseStore.url}<p><span class="text-slate-400">Link:</span> <span class="text-accent-indigo truncate">{$purchaseStore.url}</span></p>{/if}
       <p><span class="text-slate-400">Size:</span> <span class="text-white">{$purchaseStore.selection?.width}×{$purchaseStore.selection?.height}px</span></p>
-      <p class="text-lg font-bold text-accent-indigo">₽{$purchaseStore.price?.toFixed(2)}</p>
+      <p class="text-lg font-bold text-accent-indigo">₽{($purchaseStore.price ?? 0).toFixed(2)}</p>
     </div>
 
     {#if $purchaseStore.error}
@@ -134,12 +142,12 @@
     {/if}
 
     <div class="flex gap-2">
-      <button on:click={() => purchaseStore.setDetails($purchaseStore.title, $purchaseStore.url)} class="flex-1 py-2 border border-border text-slate-400 rounded-lg text-sm hover:text-white">Back</button>
+      <button on:click={goBackToDetails} class="flex-1 py-2 border border-border text-slate-400 rounded-lg text-sm hover:text-white">Back</button>
       <button
         on:click={handlePurchase}
         disabled={purchasing}
         class="flex-1 py-2.5 bg-gradient-to-r from-accent-indigo to-accent-violet disabled:opacity-50 text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
-      >{purchasing ? 'Processing...' : 'Pay ₽' + $purchaseStore.price?.toFixed(2)}</button>
+      >{purchasing ? 'Processing...' : 'Pay ₽' + ($purchaseStore.price ?? 0).toFixed(2)}</button>
     </div>
   </div>
 

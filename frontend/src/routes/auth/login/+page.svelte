@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { authService } from '$lib/services/auth.service';
   import { goto } from '$app/navigation';
+  import { page } from '$app/stores';
   import { isAuthenticated } from '$lib/stores/auth.store';
 
   let email = '';
@@ -9,8 +10,13 @@
   let error = '';
   let loading = false;
 
+  function getReturnTo(): string {
+    const raw = $page.url.searchParams.get('returnTo') ?? '/';
+    return raw.startsWith('/') ? raw : '/';
+  }
+
   onMount(() => {
-    if ($isAuthenticated) void goto('/');
+    if ($isAuthenticated) void goto(getReturnTo());
   });
 
   async function handleSubmit() {
@@ -18,7 +24,7 @@
     error = '';
     try {
       await authService.login(email, password);
-      await goto('/');
+      await goto(getReturnTo());
     } catch (e: unknown) {
       error = e instanceof Error ? e.message : 'Login failed';
     } finally {
